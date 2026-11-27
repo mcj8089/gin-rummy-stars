@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Gin Rummy Stars - Classic Card Duel | Pipygames</title>
+
+<!-- Open Graph -->
+<meta property="og:title" content="Gin Rummy Stars - Classic Card Duel">
+<meta property="og:description" content="Meld sets and runs, knock with 10 deadwood or less and go GIN! Classic Gin Rummy vs a crafty AI, 60 tables of rising stakes. Play free on Pipygames!">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://pipygames.com/game/gin-rummy-stars">
+<meta property="og:image" content="https://pipygames.com/game/gin-rummy-stars/assets/images/post.jpg">
+<meta property="og:site_name" content="Pipygames">
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Gin Rummy Stars - Classic Card Duel">
+<meta name="twitter:description" content="Meld sets and runs, knock with 10 deadwood or less and go GIN! 60 tables of rising stakes. Play free on Pipygames!">
+<meta name="twitter:image" content="https://pipygames.com/game/gin-rummy-stars/assets/images/post.jpg">
+<link rel="icon" href="assets/images/avatar_you.png">
+
+<!-- importmap（开发版 ES Module 入口） -->
+<script type="importmap">
+{
+  "imports": {
+    "@gr/core/": "./src/core/",
+    "@gr/art/": "./src/art/",
+    "@gr/game/": "./src/game/",
+    "@gr/sdk/": "./src/sdk/",
+    "@gr/ui/": "./src/ui/"
+  }
+}
+</script>
+
+<!-- 配置（全局脚本，集中可改） -->
+<script src="config/game.config.js"></script>
+<script src="config/levels.js"></script>
+<script src="config/locales.js"></script>
+<script src="config/domains.config.js"></script>
+<script src="config/ads.config.js"></script>
+
+<!-- 样式 -->
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- 舞台：固定 1280x720 设计尺寸，整体 transform 缩放居中 -->
+<div id="stage">
+  <canvas id="game-canvas" width="1280" height="720"></canvas>
+
+  <!-- ============ 游戏内 HUD ============ -->
+  <div id="hud" class="hidden">
+    <!-- 左上：赌注面板 -->
+    <div class="bet-panel">
+      <div class="bet-row"><span data-i18n="bet">Bet</span><b><i class="chip-ico"></i><span id="hud-bet">50</span></b></div>
+      <div class="bet-row"><span data-i18n="maxMult">Max x</span><b id="hud-mult">1</b></div>
+      <div class="bet-row"><span data-i18n="target">Target</span><b id="hud-target">30</b></div>
+      <div class="bet-row"><span data-i18n="round">Round</span><b id="hud-round">1</b></div>
+    </div>
+    <button id="btn-howto-badge" class="howto-badge" title="How to play"><span data-i18n="howto">HOW TO PLAY</span></button>
+
+    <!-- 右上：功能按钮 -->
+    <div class="top-right">
+      <button id="btn-skip-tut" class="skip-tut-btn hidden" data-i18n="skipTutorial">SKIP TUTORIAL</button>
+      <div class="icon-row">
+        <button id="btn-counter" class="icon-btn counter-btn" title="Counter">
+          <span class="cb-suits"><i>♠</i><i>♥</i></span>
+          <span class="cb-label" data-i18n="counter">Counter</span>
+        </button>
+        <button id="btn-sound-hud" class="icon-btn round" title="Sound">🔊</button>
+        <button id="btn-share-hud" class="icon-btn round" title="Share">⤴</button>
+        <button id="btn-help" class="icon-btn round hidden" title="How to play">?</button>
+        <button id="btn-pause" class="icon-btn round" title="Pause">⏸</button>
+      </div>
+    </div>
+
+    <!-- 对手（顶部中央） -->
+    <div class="seat opp-seat">
+      <img id="opp-avatar" class="seat-avatar" src="assets/images/avatar_opp.png" alt="Vera">
+      <div class="seat-pill opp-pill">
+        <div class="seat-score"><span data-i18n="score">Score</span> <b id="score-opp">0/30</b></div>
+        <div class="seat-name" id="name-opp" data-i18n="opponent">Vera</div>
+      </div>
+    </div>
+    <div id="turn-label" class="turn-label"></div>
+
+    <!-- 中央动作按钮 -->
+    <button id="btn-pass" class="action-btn pass-btn hidden" data-i18n="pass">PASS</button>
+    <button id="btn-knock" class="action-btn knock-btn hidden" data-i18n="knock">KNOCK</button>
+    <button id="btn-gin" class="action-btn gin-btn hidden" data-i18n="ginBtn">GIN!</button>
+
+    <!-- 玩家（左下） -->
+    <div class="seat you-seat">
+      <img id="you-avatar" class="seat-avatar" src="assets/images/avatar_you.png" alt="You">
+      <div class="seat-pill you-pill">
+        <div class="seat-score"><span data-i18n="score">Score</span> <b id="score-you">0/30</b></div>
+        <div class="seat-name" id="name-you" data-i18n="you">You</div>
+      </div>
+    </div>
+
+    <!-- 底部状态 -->
+    <div class="hud-bottom">
+      <div id="deadwood-pill" class="deadwood-pill"><span data-i18n="deadwood">Deadwood</span><b id="deadwood-num">–</b></div>
+      <div class="chips-pill"><i class="chip-ico"></i><b id="hud-coins">0</b></div>
+      <button id="btn-sort" class="icon-btn round" title="Sort">⇅</button>
+    </div>
+
+    <!-- 引导层 -->
+    <div id="tut-bubble" class="tut-bubble hidden">
+      <span id="tut-text"></span>
+      <i class="tut-hand">☞</i>
+    </div>
+
+    <!-- 记牌板 -->
+    <div id="counter-panel" class="counter-panel hidden">
+      <div class="counter-title"><span data-i18n="counter">Counter</span><button id="counter-close" class="counter-x">✕</button></div>
+      <div id="counter-grid" class="counter-grid"></div>
+    </div>
+  </div>
+
+  <!-- ============ 开屏加载 ============ -->
+  <canvas id="splash-canvas" width="1280" height="720"></canvas>
+
+  <!-- ============ 主菜单 ============ -->
+  <div id="menu" class="overlay menu hidden">
+    <div class="menu-card">
+      <div class="menu-logo">
+        <span class="logo-line1">GIN RUMMY</span>
+        <span class="logo-line2">STARS</span>
+      </div>
+      <div class="menu-stats">
+        <span class="chips-pill big"><i class="chip-ico"></i><b id="menu-coins">0</b></span>
+        <span class="table-pill" id="menu-table">Table 1</span>
+      </div>
+      <button id="btn-play" class="menu-btn primary" data-i18n="play">PLAY</button>
+      <div class="menu-row">
+        <button id="btn-howto" class="menu-btn small" data-i18n="howto">HOW TO PLAY</button>
+        <button id="btn-share" class="menu-btn small" data-i18n="share">SHARE</button>
+        <button id="btn-sound" class="menu-btn small">🔊 <span data-i18n="soundOn">Sound ON</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 暂停 ============ -->
+  <div id="pause" class="overlay hidden">
+    <div class="modal">
+      <h2 class="modal-title" data-i18n="resume">RESUME</h2>
+      <div class="modal-btns">
+        <button id="btn-resume" class="menu-btn primary" data-i18n="resume">RESUME</button>
+        <button id="btn-restart-pause" class="menu-btn small" data-i18n="restart">RESTART</button>
+        <button id="btn-quit" class="menu-btn small" data-i18n="quit">QUIT</button>
+        <button id="pause-sound" class="menu-btn small">🔊</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 局间结算（showdown） ============ -->
+  <div id="showdown" class="overlay hidden">
+    <div class="modal wide">
+      <h2 id="sd-title" class="modal-title">KNOCK!</h2>
+      <div id="sd-sub" class="sd-sub"></div>
+      <div class="sd-cols">
+        <div class="sd-col">
+          <h3 id="sd-you-name">You</h3>
+          <div id="sd-you-melds" class="meld-list"></div>
+          <div id="sd-you-dead" class="sd-dead"></div>
+        </div>
+        <div class="sd-col">
+          <h3 id="sd-opp-name">Vera</h3>
+          <div id="sd-opp-melds" class="meld-list"></div>
+          <div id="sd-opp-dead" class="sd-dead"></div>
+        </div>
+      </div>
+      <div id="sd-points" class="sd-points"></div>
+      <div id="sd-score" class="sd-score"></div>
+      <button id="btn-sd-next" class="menu-btn primary" data-i18n="next">NEXT TABLE</button>
+    </div>
+  </div>
+
+  <!-- ============ 整桌胜负 ============ -->
+  <div id="matchend" class="overlay hidden">
+    <div class="modal">
+      <h2 id="me-title" class="modal-title big">YOU WIN!</h2>
+      <div id="me-delta" class="me-delta">+500</div>
+      <div id="me-score" class="sd-score"></div>
+      <div class="modal-btns">
+        <button id="btn-me-next" class="menu-btn primary" data-i18n="next">NEXT TABLE</button>
+        <button id="btn-me-replay" class="menu-btn small" data-i18n="restart">RESTART</button>
+        <button id="btn-me-menu" class="menu-btn small" data-i18n="quit">QUIT</button>
+        <button id="btn-me-share" class="menu-btn small" data-i18n="share">SHARE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 玩法说明 ============ -->
+  <div id="howto" class="overlay hidden">
+    <div class="modal wide">
+      <h2 class="modal-title" data-i18n="howto">HOW TO PLAY</h2>
+      <div id="howto-body" class="howto-body"></div>
+      <button id="howto-close" class="menu-btn primary" data-i18n="close">CLOSE</button>
+    </div>
+  </div>
+
+  <!-- ============ 分享 ============ -->
+  <div id="share" class="overlay hidden">
+    <div class="modal">
+      <h2 class="modal-title" data-i18n="shareTitle">Share with friends</h2>
+      <div id="share-step1">
+        <input id="share-nick" type="text" maxlength="16" data-i18n-ph="shareNick" placeholder="Your nickname">
+        <button id="share-go" class="menu-btn primary" data-i18n="shareGo">GO</button>
+      </div>
+      <div id="share-step2" class="hidden">
+        <div id="share-platforms" class="share-grid"></div>
+        <button id="share-copy" class="menu-btn small" data-i18n="shareCopied">Copy link</button>
+      </div>
+      <div id="share-tip" class="share-tip"></div>
+      <button id="share-back" class="menu-btn small" data-i18n="back">BACK</button>
+    </div>
+  </div>
+
+  <!-- toast -->
+  <div id="toast" class="hidden"></div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
